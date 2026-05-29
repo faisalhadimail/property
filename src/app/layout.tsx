@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { db } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
   } | null = null;
 
   try {
-    const row = await db.sEO.findFirst();
+    const { data: row } = await supabase.from("SEO").select("*").limit(1).single();
     if (row) {
       seo = {
         frontendUrl: row.frontendUrl || "",

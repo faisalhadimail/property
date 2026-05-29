@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { NextRequest } from 'next/server'
 
 export async function GET(req: NextRequest) {
@@ -6,14 +6,13 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const overrideBaseUrl = searchParams.get('baseUrl')
 
-    const [seo, properties] = await Promise.all([
-      db.sEO.findFirst(),
-      db.property.findMany({
-        where: { permalink: { not: '' } },
-        select: { permalink: true, updatedAt: true },
-        orderBy: { updatedAt: 'desc' },
-      }),
+    const [seoRes, propertiesRes] = await Promise.all([
+      supabase.from('SEO').select('*').limit(1).single(),
+      supabase.from('Property').select('permalink, updatedAt').neq('permalink', '').order('updatedAt', { ascending: false }),
     ])
+
+    const seo = seoRes.data
+    const properties = propertiesRes.data || []
 
     const baseUrl = overrideBaseUrl
       ? overrideBaseUrl.replace(/\/+$/, '')
@@ -31,7 +30,7 @@ export async function GET(req: NextRequest) {
     for (const p of properties) {
       urls.push({
         loc: `${baseUrl}/properti/${p.permalink}`,
-        lastmod: p.updatedAt.toISOString().split('T')[0],
+        lastmod: new Date(p.updatedAt).toISOString().split('T')[0],
         changefreq: 'weekly',
         priority: '0.8',
       })

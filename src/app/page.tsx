@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useStore, type Property } from '@/store/propertihub'
+import { useStore, type Property, type Article, type Review } from '@/store/propertihub'
 import { formatRupiah, generatePermalink, autoFormatRupiahInput, parseRupiahInput, autoSeoTitle, autoSeoDesc, autoSeoKeywords, formatPriceShort, getStatusColor, exportVisitorsCSV } from '@/lib/propertihub-utils'
 import {
   Home, Search, MapPin, Building2, Building, Trees, Tent, Phone, MessageCircle,
@@ -9,7 +9,8 @@ import {
   Sun, Users, Tag, Settings, Globe, FileText, Download,
   LogOut, ChevronDown, Sparkles, Calculator,
   Shield, Map, Layers, TrendingUp, Link2, Eye, Wand2, Share2, FileCode, Copy, Check,
-  Upload, FileSpreadsheet, AlertCircle, CheckCircle2
+  Upload, FileSpreadsheet, AlertCircle, CheckCircle2,
+  AlertTriangle, HardDrive, Database, Clock, RotateCcw, Palette, BookOpen, Star, Newspaper, Quote, PenLine, EyeOff, Calendar
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
@@ -120,7 +121,7 @@ function StatusBadge({ status }: { status: string }) {
 
 /* ─── Front Home ─── */
 function FrontHome() {
-  const { navigate, propertyTypes, promos, properties, agency } = useStore()
+  const { navigate, propertyTypes, promos, properties, agency, articles, reviews } = useStore()
   const latestProperties = properties.slice(0, 5)
   return (
     <div className="min-h-screen bg-white dark:bg-gray-950 pb-24">
@@ -218,12 +219,89 @@ function FrontHome() {
           </div>
         )}
       </div>
+
+      {/* Testimonials */}
+      {reviews.filter(r => r.featured).length > 0 && (
+        <div className="px-4 mt-5">
+          <h2 className="font-semibold text-gray-800 dark:text-gray-200 mb-3">Apa Kata Mereka</h2>
+          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+            {reviews.filter(r => r.featured).slice(0, 5).map((review) => (
+              <div key={review.id} className="min-w-[280px] bg-gray-50 dark:bg-gray-900 rounded-3xl p-4 flex-shrink-0">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center overflow-hidden">
+                    {review.image ? (
+                      <img src={review.image} alt={review.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-blue-600 dark:text-blue-400 font-bold text-lg">{review.name.charAt(0).toUpperCase()}</span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-gray-800 dark:text-gray-200 text-sm truncate">{review.name}</p>
+                    <div className="flex items-center gap-0.5 mt-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={`w-3.5 h-3.5 ${star <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300 dark:text-gray-600'}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <Quote className="w-5 h-5 text-blue-200 dark:text-blue-800 mb-2" />
+                <p className="text-gray-600 dark:text-gray-400 text-sm line-clamp-3">{review.review}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Articles */}
+      {articles.filter(a => a.published).length > 0 && (
+        <div className="px-4 mt-5">
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="font-semibold text-gray-800 dark:text-gray-200">Artikel Terbaru</h2>
+            <button onClick={() => navigate('front-articles')} className="text-blue-600 text-sm font-medium">
+              Lihat Semua
+            </button>
+          </div>
+          <div className="space-y-3">
+            {articles.filter(a => a.published).slice(0, 3).map((article) => (
+              <div
+                key={article.id}
+                onClick={() => {
+                  useStore.getState().selectedArticleId = article.id
+                  navigate('front-article-detail')
+                }}
+                className="flex gap-3 bg-white dark:bg-gray-900 rounded-2xl p-3 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+              >
+                <img
+                  src={article.image || 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=200&q=80'}
+                  alt={article.title}
+                  className="w-20 h-20 rounded-xl object-cover flex-shrink-0"
+                />
+                <div className="flex-1 min-w-0">
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 text-[10px] font-medium mb-1">
+                    {article.category}
+                  </span>
+                  <h3 className="font-semibold text-gray-800 dark:text-gray-200 text-sm line-clamp-1">{article.title}</h3>
+                  <p className="text-gray-500 dark:text-gray-400 text-xs mt-1 line-clamp-1">{article.excerpt}</p>
+                  <div className="flex items-center gap-1 mt-1.5 text-gray-400 dark:text-gray-500">
+                    <Calendar className="w-3 h-3" />
+                    <span className="text-[10px]">{new Date(article.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
 /* ─── Property Card ─── */
 function PropertyCard({ property, onClick, isAdmin = false }: { property: Property; onClick?: () => void; isAdmin?: boolean }) {
+  const { navigate } = useStore()
   return (
     <div
       className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
@@ -518,8 +596,6 @@ function FrontDetail() {
   const principal = Math.max(0, (prop?.price || 0) - dp)
   const months = years * 12
   const monthly = months > 0 && rate > 0 ? principal * (rate * Math.pow(1 + rate, months)) / (Math.pow(1 + rate, months) - 1) : 0
-  const totalPayment = monthly * months
-  const totalInterest = totalPayment - principal
 
   const baseUrl = seo?.frontendUrl?.replace(/\/+$/, '') || ''
   const shareUrl = prop?.permalink ? `${baseUrl}/properti/${prop.permalink}` : ''
@@ -667,10 +743,6 @@ function FrontDetail() {
             <div className="bg-blue-600 text-white rounded-xl p-4 text-center">
               <p className="text-xs opacity-80 mb-1">Cicilan per Bulan</p>
               <p className="text-2xl font-bold">{formatRupiah(monthly)}</p>
-              <div className="flex justify-center gap-4 mt-2 text-xs opacity-80">
-                <span>Total: {formatRupiah(totalPayment)}</span>
-                <span>Bunga: {formatRupiah(totalInterest)}</span>
-              </div>
             </div>
             <p className="text-[10px] text-gray-400 text-center">*Suku bunga {agency?.kprInterest || 5.5}% per tahun (fixed)</p>
           </div>
@@ -790,7 +862,17 @@ function AdminLogin() {
 
 /* ─── Admin Dashboard ─── */
 function AdminDashboard() {
-  const { navigate, properties, visitors, agents, promos, logout, isDark, toggleDark } = useStore()
+  const { navigate, properties, visitors, agents, promos, logout, isDark, toggleDark, articles, reviews } = useStore()
+  const [dbStatus, setDbStatus] = useState<'checking' | 'connected' | 'error'>('checking')
+
+  useEffect(() => {
+    fetch('/api/seed-data')
+      .then(res => {
+        if (res.ok) setDbStatus('connected')
+        else setDbStatus('error')
+      })
+      .catch(() => setDbStatus('error'))
+  }, [])
 
   const weeklyData = useMemo(() => {
     const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
@@ -809,6 +891,8 @@ function AdminDashboard() {
     { label: 'Total Leads', value: visitors.length, icon: Users, color: 'bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400' },
     { label: 'Total Agen', value: agents.length, icon: Users, color: 'bg-purple-50 text-purple-600 dark:bg-purple-900/20 dark:text-purple-400' },
     { label: 'Promo Aktif', value: promos.length, icon: Tag, color: 'bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400' },
+    { label: 'Artikel', value: articles.length, icon: Newspaper, color: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/20 dark:text-cyan-400' },
+    { label: 'Review Pelanggan', value: reviews.length, icon: Star, color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400' },
   ]
 
   const menus = [
@@ -816,6 +900,8 @@ function AdminDashboard() {
     { label: 'Leads', icon: Users, screen: 'admin-visitors' as const },
     { label: 'Agen', icon: Users, screen: 'admin-agents' as const },
     { label: 'Promo', icon: Tag, screen: 'admin-promos' as const },
+    { label: 'Artikel', icon: Newspaper, screen: 'admin-articles' as const },
+    { label: 'Review', icon: Star, screen: 'admin-reviews' as const },
     { label: 'Pengaturan', icon: Settings, screen: 'admin-settings' as const },
     { label: 'Lihat Web', icon: Globe, screen: 'front-home' as const },
   ]
@@ -828,6 +914,24 @@ function AdminDashboard() {
           <p className="text-sm text-blue-200">PropertiHub Admin</p>
         </div>
         <div className="flex items-center gap-2">
+          {dbStatus === 'connected' && (
+            <span className="flex items-center gap-1.5 bg-green-500/20 text-green-100 text-xs font-medium px-2.5 py-1 rounded-full">
+              <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
+              Database Terhubung
+            </span>
+          )}
+          {dbStatus === 'error' && (
+            <span className="flex items-center gap-1.5 bg-red-500/20 text-red-100 text-xs font-medium px-2.5 py-1 rounded-full">
+              <span className="w-1.5 h-1.5 bg-red-400 rounded-full" />
+              Database Error
+            </span>
+          )}
+          {dbStatus === 'checking' && (
+            <span className="flex items-center gap-1.5 bg-blue-500/20 text-blue-100 text-xs font-medium px-2.5 py-1 rounded-full">
+              <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-pulse" />
+              Menyambungkan...
+            </span>
+          )}
           <button onClick={toggleDark} className="p-2 rounded-full hover:bg-blue-600 transition-colors">
             {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
@@ -839,7 +943,7 @@ function AdminDashboard() {
 
       <div className="p-4">
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 -mt-6 relative z-20">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 -mt-6 relative z-20">
           {stats.map((s) => (
             <div key={s.label} className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-4">
               <div className={`w-10 h-10 rounded-full ${s.color} flex items-center justify-center mb-2`}>
@@ -870,7 +974,7 @@ function AdminDashboard() {
         </div>
 
         {/* Menu Buttons */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-3 mt-4">
           {menus.map((m) => (
             <button
               key={m.label}
@@ -1799,6 +1903,8 @@ function AdminSettings() {
     { label: 'Database Kabupaten', desc: `${locations.length} kabupaten terdaftar`, icon: Map, screen: 'admin-locations' as const },
     { label: 'Jenis Properti', desc: `${propertyTypes.length} jenis terdaftar`, icon: Layers, screen: 'admin-property-types' as const },
     { label: 'Manajemen User', desc: `${adminUsers.length} user terdaftar`, icon: Shield, screen: 'admin-users' as const },
+    { label: 'Backup & Restore', desc: 'Download & restore database', icon: Database, screen: 'admin-backup-restore' as const },
+    { label: 'Tema', desc: 'Dark mode & warna tema', icon: Palette, screen: 'admin-theme' as const },
   ]
 
   return (
@@ -2038,6 +2144,1197 @@ function AdminSEOForm() {
             )}
           </button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/* ─── Setup Notice ─── */
+function SetupNotice({ type }: { type: 'articles' | 'reviews' }) {
+  const [needsSetup, setNeedsSetup] = useState<boolean | null>(null)
+  const [checking, setChecking] = useState(true)
+  const [seeding, setSeeding] = useState(false)
+  const [seedError, setSeedError] = useState('')
+
+  const checkSetup = async () => {
+    setChecking(true)
+    try {
+      const res = await fetch('/api/setup-articles-reviews')
+      const data = await res.json()
+      if (type === 'articles') {
+        setNeedsSetup(data.articlesNeeded)
+      } else {
+        setNeedsSetup(data.reviewsNeeded)
+      }
+    } catch {
+      setNeedsSetup(false)
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  useEffect(() => { checkSetup() }, [type])
+
+  const handleSeed = async () => {
+    setSeeding(true)
+    setSeedError('')
+    try {
+      const res = await fetch('/api/setup-articles-reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ articles: type === 'articles', reviews: type === 'reviews' }),
+      })
+      const data = await res.json()
+      const result = type === 'articles' ? data.articles : data.reviews
+      if (result?.success) {
+        useStore.getState().showModal(`Berhasil! ${result.count} data ${type === 'articles' ? 'artikel' : 'review'} telah ditambahkan.`)
+        await useStore.getState().fetchAllData()
+        setNeedsSetup(false)
+      } else {
+        setSeedError(result?.error || 'Gagal. Tabel belum dibuat di Supabase.')
+      }
+    } catch {
+      setSeedError('Gagal menghubungi server.')
+    } finally {
+      setSeeding(false)
+    }
+  }
+
+  if (checking || !needsSetup) return null
+
+  return (
+    <div className="mx-4 mb-4 p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-900/30">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+        <div className="flex-1">
+          <p className="font-medium text-amber-800 dark:text-amber-200 text-sm mb-1">
+            Tabel {type === 'articles' ? 'Artikel' : 'Review'} Belum Ada
+          </p>
+          <p className="text-xs text-amber-700 dark:text-amber-300 mb-3">
+            Buat tabel di Supabase SQL Editor, lalu tekan &quot;Seed Data&quot; untuk mengisi contoh data.
+          </p>
+          {seedError && (
+            <p className="text-xs text-red-600 dark:text-red-400 mb-2">{seedError}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={handleSeed}
+              disabled={seeding}
+              className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-medium hover:bg-amber-700 transition-colors disabled:opacity-50"
+            >
+              {seeding ? 'Memproses...' : 'Seed Data'}
+            </button>
+            <button
+              onClick={() => {
+                const sql = type === 'articles'
+                  ? `CREATE TABLE "Article" (
+  "id" TEXT PRIMARY KEY,
+  "title" TEXT NOT NULL,
+  "slug" TEXT NOT NULL UNIQUE,
+  "image" TEXT,
+  "author" TEXT,
+  "category" TEXT,
+  "excerpt" TEXT,
+  "content" TEXT,
+  "published" BOOLEAN DEFAULT false,
+  "seoTitle" TEXT,
+  "seoDesc" TEXT,
+  "seoKeywords" TEXT,
+  "createdAt" TIMESTAMPTZ DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ DEFAULT NOW()
+);`
+                  : `CREATE TABLE "Review" (
+  "id" TEXT PRIMARY KEY,
+  "name" TEXT NOT NULL,
+  "phone" TEXT,
+  "rating" INTEGER NOT NULL CHECK ("rating" >= 1 AND "rating" <= 5),
+  "review" TEXT,
+  "propertyId" TEXT,
+  "image" TEXT,
+  "featured" BOOLEAN DEFAULT false,
+  "createdAt" TIMESTAMPTZ DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ DEFAULT NOW()
+);`
+                navigator.clipboard.writeText(sql)
+                useStore.getState().showModal('SQL telah disalin ke clipboard! Jalankan di Supabase SQL Editor, lalu tekan Seed Data.')
+              }}
+              className="px-3 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-medium hover:bg-amber-200 dark:hover:bg-amber-900/50 transition-colors"
+            >
+              Salin SQL
+            </button>
+            <button
+              onClick={checkSetup}
+              className="px-3 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-medium hover:bg-amber-200 dark:hover:bg-amber-900/50 transition-colors"
+            >
+              Cek Ulang
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ─── Admin Backup Restore ─── */
+function AdminBackupRestore() {
+  const { navigate, showModal } = useStore()
+  const [backupStatus, setBackupStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [restoreFile, setRestoreFile] = useState<File | null>(null)
+  const [restoreStatus, setRestoreStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [dummyStatus, setDummyStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [deleteConfirmation, setDeleteConfirmation] = useState('')
+  const [selectedTables, setSelectedTables] = useState<string[]>([])
+  const [deleteStatus, setDeleteStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+
+  const TABLES = [
+    { id: 'Property', label: 'Properti', icon: Home, count: useStore.getState().properties.length },
+    { id: 'Article', label: 'Artikel', icon: Newspaper, count: useStore.getState().articles.length },
+    { id: 'Review', label: 'Review', icon: MessageCircle, count: useStore.getState().reviews.length },
+    { id: 'User', label: 'User', icon: Users, count: 0 },
+    { id: 'Availability', label: 'Ketersediaan', icon: Calendar, count: 0 },
+  ]
+
+  const toggleTable = (tableId: string) => {
+    setSelectedTables(prev =>
+      prev.includes(tableId)
+        ? prev.filter(t => t !== tableId)
+        : [...prev, tableId]
+    )
+  }
+
+  const handleBackup = async () => {
+    setBackupStatus('loading')
+    try {
+      const res = await fetch('/api/database/backup')
+      if (res.ok) {
+        const data = await res.json()
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `propertihub-backup-${new Date().toISOString().split('T')[0]}.json`
+        a.click()
+        URL.revokeObjectURL(url)
+        setBackupStatus('success')
+        setTimeout(() => setBackupStatus('idle'), 3000)
+      } else {
+        setBackupStatus('error')
+        setTimeout(() => setBackupStatus('idle'), 3000)
+      }
+    } catch {
+      setBackupStatus('error')
+      setTimeout(() => setBackupStatus('idle'), 3000)
+    }
+  }
+
+  const handleRestore = async () => {
+    if (!restoreFile) {
+      showModal('Pilih file backup terlebih dahulu!')
+      return
+    }
+    setRestoreStatus('loading')
+    try {
+      const text = await restoreFile.text()
+      const data = JSON.parse(text)
+      const res = await fetch('/api/database/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data }),
+      })
+      if (res.ok) {
+        const result = await res.json()
+        setRestoreStatus('success')
+        const successCount = Object.entries(result.results).filter(([, v]: any) => v.success).length
+        showModal(`Restore berhasil! ${successCount} tabel dipulihkan.`)
+        setTimeout(() => {
+          setRestoreStatus('idle')
+          setRestoreFile(null)
+          window.location.reload()
+        }, 2000)
+      } else {
+        setRestoreStatus('error')
+        setTimeout(() => setRestoreStatus('idle'), 3000)
+      }
+    } catch {
+      setRestoreStatus('error')
+      setTimeout(() => setRestoreStatus('idle'), 3000)
+    }
+  }
+
+  const handleClearDatabase = async () => {
+    if (deleteConfirmation !== 'hapus') {
+      showModal('Ketik "hapus" untuk mengkonfirmasi!')
+      return
+    }
+    if (selectedTables.length === 0) {
+      showModal('Pilih minimal satu tabel untuk dihapus!')
+      return
+    }
+    setDeleteStatus('loading')
+    try {
+      const res = await fetch('/api/database/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          confirmation: 'hapus',
+          tables: selectedTables,
+        }),
+      })
+      if (res.ok) {
+        const result = await res.json()
+        const totalDeleted = Object.values(result.results).reduce((sum: any, r: any) => sum + (r.count || 0), 0)
+        setDeleteStatus('success')
+        showModal(`Berhasil menghapus ${totalDeleted} data!`)
+        setSelectedTables([])
+        setDeleteConfirmation('')
+        setTimeout(() => {
+          setDeleteStatus('idle')
+          window.location.reload()
+        }, 2000)
+      } else {
+        const error = await res.json()
+        setDeleteStatus('error')
+        showModal(error.error || 'Gagal menghapus data.')
+        setTimeout(() => setDeleteStatus('idle'), 3000)
+      }
+    } catch {
+      setDeleteStatus('error')
+      showModal('Gagal menghapus data.')
+      setTimeout(() => setDeleteStatus('idle'), 3000)
+    }
+  }
+
+  const handleDummyData = async () => {
+    setDummyStatus('loading')
+    try {
+      const res = await fetch('/api/database/dummy-data', { method: 'POST' })
+      if (res.ok) {
+        const result = await res.json()
+        setDummyStatus('success')
+        const msg = `Dummy data berhasil ditambahkan!\n` +
+          `Artikel: ${result.results.articles?.count || 0}\n` +
+          `User: ${result.results.users?.count || 0}\n` +
+          `Review: ${result.results.reviews?.count || 0}`
+        showModal(msg)
+        setTimeout(() => {
+          setDummyStatus('idle')
+          window.location.reload()
+        }, 2000)
+      } else {
+        setDummyStatus('error')
+        setTimeout(() => setDummyStatus('idle'), 3000)
+      }
+    } catch {
+      setDummyStatus('error')
+      setTimeout(() => setDummyStatus('idle'), 3000)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-4">
+      <AdminHeader title="Backup & Restore" onBack={() => navigate('admin-settings')} />
+      <div className="p-4 max-w-2xl mx-auto space-y-4">
+        {/* Backup */}
+        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
+              <Database className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-gray-800 dark:text-gray-200">Backup Database</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Download semua data sebagai file JSON</p>
+            </div>
+          </div>
+          <button
+            onClick={handleBackup}
+            disabled={backupStatus === 'loading'}
+            className="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold shadow-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {backupStatus === 'loading' ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                Memproses...
+              </>
+            ) : backupStatus === 'success' ? (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                Backup Selesai!
+              </>
+            ) : backupStatus === 'error' ? (
+              <>
+                <AlertCircle className="w-4 h-4" />
+                Gagal, Coba Lagi
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" />
+                Download Backup
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Restore */}
+        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-full bg-green-50 dark:bg-green-900/20 flex items-center justify-center">
+              <RotateCcw className="w-5 h-5 text-green-600 dark:text-green-400" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-gray-800 dark:text-gray-200">Restore Database</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Upload file backup untuk memulihkan data</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            <div className="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl p-4">
+              <input
+                type="file"
+                accept=".json"
+                onChange={(e) => setRestoreFile(e.target.files?.[0] || null)}
+                className="w-full text-sm text-gray-600 dark:text-gray-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-50 dark:file:bg-blue-900/20 file:text-blue-600 dark:file:text-blue-400 file:text-sm file:font-medium cursor-pointer"
+              />
+              {restoreFile && (
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 flex items-center gap-1">
+                  <FileText className="w-3 h-3" />
+                  {restoreFile.name}
+                </p>
+              )}
+            </div>
+            <button
+              onClick={handleRestore}
+              disabled={restoreStatus === 'loading' || !restoreFile}
+              className="w-full py-3 rounded-xl bg-green-600 text-white font-semibold shadow-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {restoreStatus === 'loading' ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Memulihkan...
+                </>
+              ) : restoreStatus === 'success' ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  Restore Berhasil!
+                </>
+              ) : restoreStatus === 'error' ? (
+                <>
+                  <AlertCircle className="w-4 h-4" />
+                  Gagal, Coba Lagi
+                </>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4" />
+                  Restore Database
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Dummy Data */}
+        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-full bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-gray-800 dark:text-gray-200">Tambah Dummy Data</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Tambah data contoh untuk artikel, user, dan review</p>
+            </div>
+          </div>
+          <button
+            onClick={handleDummyData}
+            disabled={dummyStatus === 'loading'}
+            className="w-full py-3 rounded-xl bg-purple-600 text-white font-semibold shadow-lg hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {dummyStatus === 'loading' ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                Memproses...
+              </>
+            ) : dummyStatus === 'success' ? (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                Selesai!
+              </>
+            ) : dummyStatus === 'error' ? (
+              <>
+                <AlertCircle className="w-4 h-4" />
+                Gagal, Coba Lagi
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4" />
+                Tambah Dummy Data
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Danger Zone */}
+        <div className="bg-red-50 dark:bg-red-900/20 rounded-3xl border border-red-200 dark:border-red-900/30 p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/40 flex items-center justify-center">
+              <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-red-800 dark:text-red-200">Hapus Data</h3>
+              <p className="text-xs text-red-700 dark:text-red-300">Pilih tabel untuk dihapus</p>
+            </div>
+          </div>
+
+          {/* Table Selection */}
+          <div className="space-y-2 mb-4">
+            {TABLES.map((table) => (
+              <button
+                key={table.id}
+                onClick={() => toggleTable(table.id)}
+                className={`w-full p-3 rounded-xl flex items-center justify-between transition-colors ${
+                  selectedTables.includes(table.id)
+                    ? 'bg-red-100 dark:bg-red-900/40 border-2 border-red-300 dark:border-red-600'
+                    : 'bg-white dark:bg-gray-900 border-2 border-gray-200 dark:border-gray-700 hover:border-red-300 dark:hover:border-red-600'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <table.icon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{table.label}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{table.count} data</span>
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
+                    selectedTables.includes(table.id)
+                      ? 'bg-red-500 text-white'
+                      : 'bg-gray-200 dark:bg-gray-700 text-gray-400'
+                  }`}>
+                    {selectedTables.includes(table.id) && <X className="w-3 h-3" />}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Confirmation Input */}
+          <div className="mb-4">
+            <label className="text-xs text-red-700 dark:text-red-300 mb-2 block">
+              Ketik <strong>"hapus"</strong> untuk konfirmasi:
+            </label>
+            <input
+              type="text"
+              value={deleteConfirmation}
+              onChange={(e) => setDeleteConfirmation(e.target.value)}
+              placeholder="Ketik 'hapus'"
+              className="w-full px-4 py-3 rounded-xl border-2 border-red-200 dark:border-red-800 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+            />
+          </div>
+
+          <button
+            onClick={handleClearDatabase}
+            disabled={deleteStatus === 'loading' || selectedTables.length === 0 || deleteConfirmation !== 'hapus'}
+            className="w-full py-3 rounded-xl bg-red-600 text-white font-semibold shadow-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {deleteStatus === 'loading' ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                Menghapus...
+              </>
+            ) : (
+              <>
+                <Trash2 className="w-4 h-4" />
+                Hapus Data Terpilih
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ─── Admin Theme Settings ─── */
+function AdminThemeSettings() {
+  const { navigate, isDark, toggleDark } = useStore()
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-4">
+      <AdminHeader title="Tema" onBack={() => navigate('admin-settings')} />
+      <div className="p-4 max-w-2xl mx-auto space-y-4">
+        {/* Dark Mode Toggle */}
+        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+                {isDark ? <Moon className="w-5 h-5 text-gray-600 dark:text-gray-300" /> : <Sun className="w-5 h-5 text-amber-500" />}
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-800 dark:text-gray-200">Mode Gelap</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{isDark ? 'Sedang aktif' : 'Sedang nonaktif'}</p>
+              </div>
+            </div>
+            <button
+              onClick={toggleDark}
+              className="p-3 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+            >
+              {isDark ? <Sun className="w-5 h-5 text-amber-500" /> : <Moon className="w-5 h-5 text-gray-600 dark:text-gray-300" />}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ─── Admin Articles ─── */
+function AdminArticles() {
+  const { navigate, articles, deleteArticle, showModal, editingArticleId } = useStore()
+  const [categoryFilter, setCategoryFilter] = useState('')
+
+  const categories = ['Tips Properti', 'Market Update', 'Tips Keuangan', 'Lokasi', 'Umum']
+  const filteredArticles = articles.filter(a => !categoryFilter || a.category === categoryFilter)
+
+  useEffect(() => {
+    if (editingArticleId) {
+      useStore.getState().editingArticleId = null
+    }
+  }, [])
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-24">
+      <AdminHeader
+        title="Kelola Artikel"
+        onBack={() => navigate('admin-dashboard')}
+        rightAction={
+          <button onClick={() => navigate('admin-article-form')} className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition-colors">
+            <Plus className="w-5 h-5" />
+          </button>
+        }
+      />
+      <SetupNotice type="articles" />
+      <div className="p-4 space-y-4">
+        {/* Category Filter */}
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          <button
+            onClick={() => setCategoryFilter('')}
+            className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+              !categoryFilter
+                ? 'bg-blue-600 text-white'
+                : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'
+            }`}
+          >
+            Semua
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setCategoryFilter(cat)}
+              className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                categoryFilter === cat
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {/* Articles Grid */}
+        {filteredArticles.length === 0 ? (
+          <div className="text-center py-12 text-gray-400">
+            <Newspaper className="w-12 h-12 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">Belum ada artikel</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredArticles.map((article) => (
+              <div key={article.id} className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm overflow-hidden">
+                <img
+                  src={article.image || 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=80'}
+                  alt={article.title}
+                  className="w-full h-40 object-cover"
+                />
+                <div className="p-4">
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 text-[10px] font-medium mb-2">
+                    {article.category}
+                  </span>
+                  <h3 className="font-semibold text-gray-800 dark:text-gray-200 text-sm line-clamp-2 mb-2">{article.title}</h3>
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[10px] font-medium ${article.published ? 'text-green-600' : 'text-gray-400'}`}>
+                      {article.published ? 'Diterbitkan' : 'Draft'}
+                    </span>
+                    <div className="flex gap-1">
+                      <button
+                        onClick={() => {
+                          useStore.getState().editingArticleId = article.id
+                          navigate('admin-article-form')
+                        }}
+                        className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => showModal('Hapus artikel ini?', true, () => deleteArticle(article.id))}
+                        className="p-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ─── Admin Article Form ─── */
+function AdminArticleForm() {
+  const { navigate, articles, editingArticleId, saveArticle } = useStore()
+  const [title, setTitle] = useState('')
+  const [slug, setSlug] = useState('')
+  const [image, setImage] = useState('')
+  const [author, setAuthor] = useState('')
+  const [category, setCategory] = useState('Tips Properti')
+  const [excerpt, setExcerpt] = useState('')
+  const [content, setContent] = useState('')
+  const [published, setPublished] = useState(false)
+  const [seoTitle, setSeoTitle] = useState('')
+  const [seoDesc, setSeoDesc] = useState('')
+  const [seoKeywords, setSeoKeywords] = useState('')
+  const initializedRef = useRef(false)
+  const titleRef = useRef('')
+
+  const categories = ['Tips Properti', 'Market Update', 'Tips Keuangan', 'Lokasi', 'Umum']
+
+  useEffect(() => {
+    if (!initializedRef.current) {
+      initializedRef.current = true
+      if (editingArticleId) {
+        const article = articles.find(a => a.id === editingArticleId)
+        if (article) {
+          setTimeout(() => {
+            setTitle(article.title)
+            setSlug(article.slug)
+            setImage(article.image)
+            setAuthor(article.author)
+            setCategory(article.category)
+            setExcerpt(article.excerpt)
+            setContent(article.content)
+            setPublished(article.published)
+            setSeoTitle(article.seoTitle)
+            setSeoDesc(article.seoDesc)
+            setSeoKeywords(article.seoKeywords)
+            titleRef.current = article.title
+          }, 0)
+        }
+      }
+    }
+  }, [editingArticleId, articles])
+
+  useEffect(() => {
+    if (title !== titleRef.current) {
+      titleRef.current = title
+      setTimeout(() => {
+        const newSlug = title
+          .toLowerCase()
+          .replace(/[^a-z0-9\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .trim()
+        setSlug(newSlug)
+      }, 0)
+    }
+  }, [title])
+
+  const handleSubmit = async () => {
+    if (!title.trim() || !author.trim() || !excerpt.trim()) {
+      useStore.getState().showModal('Mohon isi judul, penulis, dan ringkasan.')
+      return
+    }
+    await saveArticle({
+      id: editingArticleId || `article-${Date.now()}`,
+      title,
+      slug,
+      image,
+      author,
+      category,
+      excerpt,
+      content,
+      published,
+      seoTitle,
+      seoDesc,
+      seoKeywords,
+      createdAt: editingArticleId ? articles.find(a => a.id === editingArticleId)?.createdAt || new Date().toISOString() : new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })
+    useStore.getState().editingArticleId = null
+    navigate('admin-articles')
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      <AdminHeader title={editingArticleId ? 'Edit Artikel' : 'Tambah Artikel'} onBack={() => navigate('admin-articles')} />
+      <div className="p-4 max-w-2xl mx-auto space-y-4">
+        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-5 space-y-4">
+          <InputField label="Judul" value={title} onChange={setTitle} placeholder="Judul artikel" />
+          <InputField label="Slug" value={slug} onChange={setSlug} placeholder="url-slug-artikel" />
+          <InputField label="URL Gambar" value={image} onChange={setImage} placeholder="https://example.com/image.jpg" type="url" />
+          <InputField label="Penulis" value={author} onChange={setAuthor} placeholder="Nama penulis" />
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Kategori</label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Ringkasan</label>
+            <textarea
+              value={excerpt}
+              onChange={(e) => setExcerpt(e.target.value)}
+              rows={3}
+              placeholder="Ringkasan singkat artikel..."
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Konten (HTML)</label>
+            <textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows={8}
+              placeholder="<p>Konten artikel dalam format HTML...</p>"
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none font-mono"
+            />
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+            <span className="text-sm text-gray-700 dark:text-gray-300">Terbitkan artikel</span>
+          </label>
+        </div>
+
+        {/* SEO Section */}
+        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <h3 className="font-semibold text-gray-800 dark:text-gray-200 text-sm">SEO</h3>
+          </div>
+          <InputField label="SEO Title" value={seoTitle} onChange={setSeoTitle} placeholder="Judul untuk search engine" />
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">SEO Description</label>
+            <textarea
+              value={seoDesc}
+              onChange={(e) => setSeoDesc(e.target.value)}
+              rows={3}
+              placeholder="Deskripsi untuk search engine..."
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+            />
+          </div>
+          <InputField label="SEO Keywords" value={seoKeywords} onChange={setSeoKeywords} placeholder="keyword1, keyword2, keyword3" />
+        </div>
+
+        <button onClick={handleSubmit} className="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold shadow-lg hover:bg-blue-700 transition-colors">
+          {editingArticleId ? 'Update Artikel' : 'Simpan Artikel'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* ─── Admin Reviews ─── */
+function AdminReviews() {
+  const { navigate, reviews, deleteReview, showModal, editingReviewId, properties } = useStore()
+  const [ratingFilter, setRatingFilter] = useState(0)
+
+  const filteredReviews = reviews.filter(r => !ratingFilter || r.rating === ratingFilter)
+
+  useEffect(() => {
+    if (editingReviewId) {
+      useStore.getState().editingReviewId = null
+    }
+  }, [])
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-24">
+      <AdminHeader
+        title="Kelola Review"
+        onBack={() => navigate('admin-dashboard')}
+        rightAction={
+          <button onClick={() => navigate('admin-review-form')} className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition-colors">
+            <Plus className="w-5 h-5" />
+          </button>
+        }
+      />
+      <SetupNotice type="reviews" />
+      <div className="p-4 space-y-4">
+        {/* Rating Filter */}
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          <button
+            onClick={() => setRatingFilter(0)}
+            className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+              !ratingFilter
+                ? 'bg-blue-600 text-white'
+                : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'
+            }`}
+          >
+            Semua
+          </button>
+          {[5, 4, 3, 2, 1].map((star) => (
+            <button
+              key={star}
+              onClick={() => setRatingFilter(star)}
+              className={`px-3 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1 ${
+                ratingFilter === star
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'
+              }`}
+            >
+              <Star className="w-3 h-3" />
+              {star} Bintang
+            </button>
+          ))}
+        </div>
+
+        {/* Reviews Grid */}
+        {filteredReviews.length === 0 ? (
+          <div className="text-center py-12 text-gray-400">
+            <Star className="w-12 h-12 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">Belum ada review</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredReviews.map((review) => {
+              const property = properties.find(p => p.id === review.propertyId)
+              return (
+                <div key={review.id} className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-4">
+                  <div className="flex items-start gap-3 mb-3">
+                    <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      {review.image ? (
+                        <img src={review.image} alt={review.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-blue-600 dark:text-blue-400 font-bold text-lg">{review.name.charAt(0).toUpperCase()}</span>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-gray-800 dark:text-gray-200 text-sm truncate">{review.name}</p>
+                      <div className="flex items-center gap-0.5 mt-0.5">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`w-3 h-3 ${star <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300 dark:text-gray-600'}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    {review.featured && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600 text-[10px] font-medium">
+                        Featured
+                      </span>
+                    )}
+                  </div>
+                  <Quote className="w-4 h-4 text-blue-200 dark:text-blue-800 mb-1.5" />
+                  <p className="text-gray-600 dark:text-gray-400 text-sm line-clamp-3 mb-3">{review.review}</p>
+                  {property && (
+                    <p className="text-xs text-blue-600 dark:text-blue-400 truncate mb-3">
+                      {property.title}
+                    </p>
+                  )}
+                  <div className="flex gap-1">
+                    <button
+                      onClick={() => {
+                        useStore.getState().editingReviewId = review.id
+                        navigate('admin-review-form')
+                      }}
+                      className="flex-1 py-2 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-600 text-xs font-medium flex items-center justify-center gap-1"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" /> Edit
+                    </button>
+                    <button
+                      onClick={() => showModal('Hapus review ini?', true, () => deleteReview(review.id))}
+                      className="py-2 px-3 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-500 text-xs font-medium"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ─── Admin Review Form ─── */
+function AdminReviewForm() {
+  const { navigate, reviews, editingReviewId, saveReview, properties } = useStore()
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [rating, setRating] = useState(5)
+  const [review, setReviewText] = useState('')
+  const [propertyId, setPropertyId] = useState('')
+  const [image, setImage] = useState('')
+  const [featured, setFeatured] = useState(false)
+  const initializedRef = useRef(false)
+
+  useEffect(() => {
+    if (!initializedRef.current) {
+      initializedRef.current = true
+      if (editingReviewId) {
+        const r = reviews.find(rev => rev.id === editingReviewId)
+        if (r) {
+          setTimeout(() => {
+            setName(r.name)
+            setPhone(r.phone)
+            setRating(r.rating)
+            setReviewText(r.review)
+            setPropertyId(r.propertyId)
+            setImage(r.image)
+            setFeatured(r.featured)
+          }, 0)
+        }
+      }
+    }
+  }, [editingReviewId, reviews])
+
+  const handleSubmit = async () => {
+    if (!name.trim() || !review.trim()) {
+      useStore.getState().showModal('Mohon isi nama dan review.')
+      return
+    }
+    await saveReview({
+      id: editingReviewId || `review-${Date.now()}`,
+      name,
+      phone,
+      rating,
+      review,
+      propertyId,
+      image,
+      featured,
+      createdAt: editingReviewId ? reviews.find(r => r.id === editingReviewId)?.createdAt || new Date().toISOString() : new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })
+    useStore.getState().editingReviewId = null
+    navigate('admin-reviews')
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      <AdminHeader title={editingReviewId ? 'Edit Review' : 'Tambah Review'} onBack={() => navigate('admin-reviews')} />
+      <div className="p-4 max-w-2xl mx-auto space-y-4">
+        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-sm p-5 space-y-4">
+          <InputField label="Nama" value={name} onChange={setName} placeholder="Nama pelanggan" />
+          <InputField label="No. Telepon" value={phone} onChange={setPhone} placeholder="08xxxxxxxxxx" type="tel" />
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">Rating</label>
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  onClick={() => setRating(star)}
+                  className="p-1 transition-transform hover:scale-110"
+                >
+                  <Star
+                    className={`w-8 h-8 ${star <= rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300 dark:text-gray-600'}`}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Review</label>
+            <textarea
+              value={review}
+              onChange={(e) => setReviewText(e.target.value)}
+              rows={4}
+              placeholder="Tulis review pelanggan..."
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Properti (Opsional)</label>
+            <select
+              value={propertyId}
+              onChange={(e) => setPropertyId(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Pilih properti</option>
+              {properties.map((p) => (
+                <option key={p.id} value={p.id}>{p.title}</option>
+              ))}
+            </select>
+          </div>
+          <InputField label="URL Gambar (Opsional)" value={image} onChange={setImage} placeholder="https://example.com/avatar.jpg" type="url" />
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+            <span className="text-sm text-gray-700 dark:text-gray-300">Tampilkan sebagai review unggulan (featured)</span>
+          </label>
+        </div>
+
+        <button onClick={handleSubmit} className="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold shadow-lg hover:bg-blue-700 transition-colors">
+          {editingReviewId ? 'Update Review' : 'Simpan Review'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* ─── Front Articles ─── */
+function FrontArticles() {
+  const { navigate, articles } = useStore()
+  const [categoryFilter, setCategoryFilter] = useState('')
+
+  const categories = ['Tips Properti', 'Market Update', 'Tips Keuangan', 'Lokasi', 'Umum']
+  const publishedArticles = articles.filter(a => a.published)
+  const filteredArticles = categoryFilter ? publishedArticles.filter(a => a.category === categoryFilter) : publishedArticles
+
+  return (
+    <div className="min-h-screen bg-white dark:bg-gray-950 pb-24">
+      <div className="bg-blue-700 text-white px-4 py-4 rounded-b-3xl">
+        <h1 className="text-xl font-bold mb-1">Artikel</h1>
+        <p className="text-sm text-blue-200">Tips dan informasi seputar properti</p>
+      </div>
+
+      <div className="p-4 space-y-4">
+        {/* Category Filter */}
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          <button
+            onClick={() => setCategoryFilter('')}
+            className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+              !categoryFilter
+                ? 'bg-blue-600 text-white'
+                : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+            }`}
+          >
+            Semua
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setCategoryFilter(cat)}
+              className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                categoryFilter === cat
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {/* Articles List */}
+        {filteredArticles.length === 0 ? (
+          <div className="text-center py-12 text-gray-400">
+            <Newspaper className="w-12 h-12 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">Belum ada artikel</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredArticles.map((article) => (
+              <div
+                key={article.id}
+                onClick={() => {
+                  useStore.getState().selectedArticleId = article.id
+                  navigate('front-article-detail')
+                }}
+                className="bg-gray-50 dark:bg-gray-900 rounded-3xl overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
+              >
+                <img
+                  src={article.image || 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80'}
+                  alt={article.title}
+                  className="w-full h-48 object-cover"
+                />
+                <div className="p-4">
+                  <span className="inline-block px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 text-[10px] font-medium mb-2">
+                    {article.category}
+                  </span>
+                  <h3 className="font-bold text-gray-800 dark:text-gray-200 text-lg mb-2">{article.title}</h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm line-clamp-2 mb-3">{article.excerpt}</p>
+                  <div className="flex items-center gap-1 text-gray-400 dark:text-gray-500">
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span className="text-xs">{new Date(article.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ─── Front Article Detail ─── */
+function FrontArticleDetail() {
+  const { navigate, articles } = useStore()
+  const article = articles.find(a => a.id === useStore.getState().selectedArticleId)
+
+  if (!article) {
+    return (
+      <div className="min-h-screen bg-white dark:bg-gray-950 flex items-center justify-center">
+        <div className="text-center">
+          <Newspaper className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+          <p className="text-gray-500 mb-4">Artikel tidak ditemukan</p>
+          <button onClick={() => navigate('front-articles')} className="px-4 py-2 bg-blue-600 text-white rounded-xl">
+            Kembali
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-white dark:bg-gray-950 pb-24">
+      <div className="relative">
+        <img
+          src={article.image || 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80'}
+          alt={article.title}
+          className="w-full h-64 object-cover"
+        />
+        <button
+          onClick={() => navigate('front-articles')}
+          className="absolute top-4 left-4 p-2 rounded-full bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm shadow-lg"
+        >
+          <ArrowLeft className="w-5 h-5 text-gray-800 dark:text-gray-200" />
+        </button>
+      </div>
+
+      <div className="p-4 max-w-2xl mx-auto">
+        <span className="inline-block px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 text-xs font-medium mb-3">
+          {article.category}
+        </span>
+        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-2">{article.title}</h1>
+        <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mb-4">
+          <span>By {article.author}</span>
+          <span>•</span>
+          <span>{new Date(article.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+        </div>
+
+        {article.excerpt && (
+          <blockquote className="border-l-4 border-blue-500 pl-4 py-2 my-6 bg-blue-50 dark:bg-blue-900/10 rounded-r-xl">
+            <p className="text-gray-600 dark:text-gray-400 italic">{article.excerpt}</p>
+          </blockquote>
+        )}
+
+        <div
+          className="prose prose-sm dark:prose-invert max-w-none"
+          dangerouslySetInnerHTML={{ __html: article.content }}
+        />
+
+        <button
+          onClick={() => navigate('front-articles')}
+          className="mt-8 px-6 py-3 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-xl font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+        >
+          ← Kembali ke Artikel
+        </button>
       </div>
     </div>
   )
@@ -2353,6 +3650,8 @@ export function AppContent({ initialSlug }: { initialSlug?: string } = {}) {
       case 'front-all-properties': return <FrontAllProperties />
       case 'front-detail': return <FrontDetail />
       case 'front-agents': return <FrontAgents />
+      case 'front-articles': return <FrontArticles />
+      case 'front-article-detail': return <FrontArticleDetail />
       // Admin
       case 'admin-login': return <AdminLogin />
       case 'admin-dashboard': return <AdminDashboard />
@@ -2373,12 +3672,18 @@ export function AppContent({ initialSlug }: { initialSlug?: string } = {}) {
       case 'admin-property-type-form': return <AdminPropertyTypeForm />
       case 'admin-agency-form': return <AdminAgencyForm />
       case 'admin-seo-form': return <AdminSEOForm />
+      case 'admin-backup-restore': return <AdminBackupRestore />
+      case 'admin-theme': return <AdminThemeSettings />
+      case 'admin-articles': return <AdminArticles />
+      case 'admin-article-form': return <AdminArticleForm />
+      case 'admin-reviews': return <AdminReviews />
+      case 'admin-review-form': return <AdminReviewForm />
       default: return <FrontHome />
     }
   }
 
   const isFrontend = screen.startsWith('front-')
-  const showBottomNav = screen === 'front-home' || screen === 'front-all-properties' || screen === 'front-agents'
+  const showBottomNav = screen === 'front-home' || screen === 'front-all-properties' || screen === 'front-agents' || screen === 'front-articles' || screen === 'front-article-detail'
 
   return (
     <>

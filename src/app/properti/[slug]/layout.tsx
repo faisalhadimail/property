@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { db } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 
 interface Props {
   children: React.ReactNode;
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   } | null = null;
 
   try {
-    const seoRow = await db.sEO.findFirst();
+    const { data: seoRow } = await supabase.from("SEO").select("*").limit(1).single();
     if (seoRow) {
       seo = {
         frontendUrl: seoRow.frontendUrl || "",
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
     seoTitle: string;
     seoDesc: string;
     seoKeywords: string;
-    images: string;
+    images: unknown;
     price: number;
     kabupaten: string;
     kecamatan: string;
@@ -42,20 +42,8 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   } | null = null;
 
   try {
-    prop = await db.property.findUnique({
-      where: { permalink: slug },
-      select: {
-        title: true,
-        seoTitle: true,
-        seoDesc: true,
-        seoKeywords: true,
-        images: true,
-        price: true,
-        kabupaten: true,
-        kecamatan: true,
-        type: true,
-      },
-    });
+    const { data } = await supabase.from("Property").select("title, seoTitle, seoDesc, seoKeywords, images, price, kabupaten, kecamatan, type").eq("permalink", slug).single();
+    if (data) prop = data;
   } catch {
     // not found
   }
@@ -73,8 +61,8 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   // Use first image from property, fallback to global OG image
   let ogImage = defaultImage;
   try {
-    const imgs = JSON.parse(prop.images);
-    if (Array.isArray(imgs) && imgs.length > 0) {
+    const imgs = Array.isArray(prop.images) ? prop.images : (typeof prop.images === "string" ? JSON.parse(prop.images) : []);
+    if (imgs.length > 0) {
       ogImage = imgs[0];
     }
   } catch {

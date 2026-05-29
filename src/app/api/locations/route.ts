@@ -1,15 +1,14 @@
-import { db } from '@/lib/db'
+import { supabase, parseJsonField } from '@/lib/supabase'
 import { NextRequest } from 'next/server'
 
 export async function GET() {
   try {
-    const locations = await db.location.findMany({
-      orderBy: { kabupaten: 'asc' },
-    })
+    const { data, error } = await supabase.from('Location').select('*').order('kabupaten', { ascending: true })
+    if (error) throw error
 
-    const parsed = locations.map((loc) => ({
+    const parsed = (data || []).map((loc) => ({
       ...loc,
-      kecamatan: JSON.parse(loc.kecamatan),
+      kecamatan: parseJsonField<string[]>(loc.kecamatan),
     }))
 
     return Response.json(parsed)
@@ -27,16 +26,16 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Kabupaten wajib diisi' }, { status: 400 })
     }
 
-    const location = await db.location.create({
-      data: {
-        kabupaten,
-        kecamatan: JSON.stringify(kecamatan || []),
-      },
-    })
+    const { data, error } = await supabase.from('Location').insert({
+      kabupaten,
+      kecamatan: kecamatan || [],
+    }).select().single()
+
+    if (error) throw error
 
     return Response.json({
-      ...location,
-      kecamatan: JSON.parse(location.kecamatan),
+      ...data,
+      kecamatan: parseJsonField<string[]>(data.kecamatan),
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Gagal membuat lokasi'

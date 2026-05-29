@@ -1,12 +1,11 @@
-import { db } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { NextRequest } from 'next/server'
 
 export async function GET() {
   try {
-    const promos = await db.promo.findMany({
-      orderBy: { id: 'desc' },
-    })
-    return Response.json(promos)
+    const { data, error } = await supabase.from('Promo').select('*').order('id', { ascending: false })
+    if (error) throw error
+    return Response.json(data || [])
   } catch {
     return Response.json({ error: 'Gagal mengambil data promo' }, { status: 500 })
   }
@@ -21,15 +20,14 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Judul promo wajib diisi' }, { status: 400 })
     }
 
-    const promo = await db.promo.create({
-      data: {
-        badge: badge || 'PROMO',
-        title,
-        subtitle: subtitle || '',
-      },
-    })
+    const { data, error } = await supabase.from('Promo').insert({
+      badge: badge || 'PROMO',
+      title,
+      subtitle: subtitle || '',
+    }).select().single()
 
-    return Response.json(promo)
+    if (error) throw error
+    return Response.json(data)
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Gagal membuat promo'
     return Response.json({ error: message }, { status: 400 })

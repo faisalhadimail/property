@@ -1,13 +1,18 @@
-import { db } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 
 export async function GET() {
   try {
-    const [properties, visitors, agents, promos] = await Promise.all([
-      db.property.count(),
-      db.visitor.count(),
-      db.agent.count(),
-      db.promo.count(),
+    const [propertiesRes, visitorsRes, agentsRes, promosRes] = await Promise.all([
+      supabase.from('Property').select('*', { count: 'exact', head: true }),
+      supabase.from('Visitor').select('*', { count: 'exact', head: true }),
+      supabase.from('Agent').select('*', { count: 'exact', head: true }),
+      supabase.from('Promo').select('*', { count: 'exact', head: true }),
     ])
+
+    const properties = propertiesRes.count ?? 0
+    const visitors = visitorsRes.count ?? 0
+    const agents = agentsRes.count ?? 0
+    const promos = promosRes.count ?? 0
 
     // Get visitor counts for last 7 days
     const weeklyLeads: number[] = []
@@ -15,10 +20,8 @@ export async function GET() {
       const date = new Date()
       date.setDate(date.getDate() - i)
       const dateStr = date.toISOString().split('T')[0]
-      const count = await db.visitor.count({
-        where: { date: dateStr },
-      })
-      weeklyLeads.push(count)
+      const { count } = await supabase.from('Visitor').select('*', { count: 'exact', head: true }).eq('date', dateStr)
+      weeklyLeads.push(count ?? 0)
     }
 
     return Response.json({

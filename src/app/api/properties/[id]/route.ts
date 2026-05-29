@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { supabase, parseJsonField, extractPromos } from '@/lib/supabase'
 import { NextRequest } from 'next/server'
 
 function autoSeoTitle(title: string, kabupaten: string, type: string, price: number): string {
@@ -22,10 +22,15 @@ function autoSeoKeywords(title: string, kabupaten: string, kecamatan: string, ty
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const property = await db.property.findUnique({
-      where: { id },
-      include: { promos: { include: { promo: true } } },
-    })
+    const { data: property, error } = await supabase.from('Property').select(`
+      *,
+      PropertyPromo(
+        promoId,
+        promo:Promo(*)
+      )
+    `).eq('id', id).single()
+
+    if (error && error.code !== 'PGRST116') throw error
 
     if (!property) {
       return Response.json({ error: 'Properti tidak ditemukan' }, { status: 404 })
@@ -33,8 +38,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     return Response.json({
       ...property,
-      images: JSON.parse(property.images),
-      promos: property.promos.map((pp) => pp.promo),
+      images: parseJsonField<string[]>(property.images),
+      promos: extractPromos(property.PropertyPromo),
     })
   } catch {
     return Response.json({ error: 'Gagal mengambil data properti' }, { status: 500 })
@@ -66,7 +71,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     } = body
 
     // If auto SEO, regenerate from current/new data
-    const existing = await db.property.findUnique({ where: { id } })
+    const { data: existing } = await supabase.from('Property').select('*').eq('id', id).single()
     const isAutoSeo = seoAuto !== false
     const useTitle = title || existing?.title || ''
     const useKabupaten = kabupaten || existing?.kabupaten || ''
@@ -79,39 +84,64 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const finalSeoDesc = isAutoSeo ? autoSeoDesc(useTitle, useKabupaten, useKecamatan, useType, usePrice, useBuildingType) : (seoDesc !== undefined ? seoDesc : existing?.seoDesc)
     const finalSeoKeywords = isAutoSeo ? autoSeoKeywords(useTitle, useKabupaten, useKecamatan, useType) : (seoKeywords !== undefined ? seoKeywords : existing?.seoKeywords)
 
-    const property = await db.property.update({
-      where: { id },
-      data: {
-        ...(title !== undefined && { title }),
-        ...(price !== undefined && { price: Number(price) }),
-        ...(dp !== undefined && { dp: Number(dp) }),
-        ...(allInCost !== undefined && { allInCost: Number(allInCost) }),
-        ...(kabupaten !== undefined && { kabupaten }),
-        ...(kecamatan !== undefined && { kecamatan }),
-        ...(type !== undefined && { type }),
-        ...(buildingType !== undefined && { buildingType }),
-        ...(description !== undefined && { description }),
-        ...(images !== undefined && { images: JSON.stringify(images) }),
-        ...(brochure !== undefined && { brochure }),
-        ...(permalink !== undefined && { permalink }),
-        seoTitle: finalSeoTitle || '',
-        seoDesc: finalSeoDesc || '',
-        seoKeywords: finalSeoKeywords || '',
-        seoAuto: isAutoSeo,
-        ...(promoIds !== undefined && {
-          promos: {
-            deleteMany: {},
-            create: promoIds.map((promoId: string) => ({ promoId })),
-          },
-        }),
-      },
-      include: { promos: { include: { promo: true } } },
-    })
+    const updateFields: Record<string, unknown> = {
+      seoTitle: finalSeoTitle || '',
+      seoDesc: finalSeoDesc || '',
+      seoKeywords: finalSeoKeywords || '',
+      seoAuto: isAutoSeo,
+    }
+    if (title !== undefined) updateFields.title = title
+    if (price !== undefined) updateFields.price = Number(price)
+    if (dp !== undefined) updateFields.dp = Number(dp)
+    if (allInCost !== undefined) updateFields.allInCost = Number(allInCost)
+    if (kabupaten !== undefined) updateFields.kabupaten = kabupaten
+    if (kecamatan !== undefined) updateFields.kecamatan = kecamatan
+    if (type !== undefined) updateFields.type = type
+    if (buildingType !== undefined) updateFields.buildingType = buildingType
+    if (description !== undefined) updateFields.description = description
+    if (images !== undefined) updateFields.images = images
+    if (brochure !== undefined) updateFields.brochure = brochure
+    if (permalink !== undefined) updateFields.permalink = permalink
+
+    const { data: property, error } = await supabase.from('Property').update(updateFields).eq('id', id).select(`
+      *,
+      PropertyPromo(
+        promoId,
+        promo:Promo(*)
+      )
+    `).single()
+
+    if (error) throw error
+
+    // Handle promo relations
+    if (promoIds !== undefined) {
+      await supabase.from('PropertyPromo').delete().eq('propertyId', id)
+      if (promoIds.length > 0) {
+        await supabase.from('PropertyPromo').insert(
+          promoIds.map((promoId: string) => ({ propertyId: id, promoId }))
+        )
+      }
+      // Re-fetch with updated promos
+      const { data: withPromos } = await supabase.from('Property').select(`
+        *,
+        PropertyPromo(
+          promoId,
+          promo:Promo(*)
+        )
+      `).eq('id', id).single()
+      if (withPromos) {
+        return Response.json({
+          ...withPromos,
+          images: parseJsonField<string[]>(withPromos.images),
+          promos: extractPromos(withPromos.PropertyPromo),
+        })
+      }
+    }
 
     return Response.json({
       ...property,
-      images: JSON.parse(property.images),
-      promos: property.promos.map((pp) => pp.promo),
+      images: parseJsonField<string[]>(property.images),
+      promos: extractPromos(property.PropertyPromo),
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Gagal mengupdate properti'
@@ -122,7 +152,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    await db.property.delete({ where: { id } })
+    const { error } = await supabase.from('Property').delete().eq('id', id)
+    if (error) throw error
     return Response.json({ success: true })
   } catch {
     return Response.json({ error: 'Gagal menghapus properti' }, { status: 400 })

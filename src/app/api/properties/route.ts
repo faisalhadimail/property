@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { supabase, parseJsonField, extractPromos } from '@/lib/supabase'
 import { NextRequest } from 'next/server'
 
 function generatePermalink(title: string): string {
@@ -35,21 +35,25 @@ export async function GET(req: NextRequest) {
     const kabupaten = searchParams.get('kabupaten') || undefined
     const kecamatan = searchParams.get('kecamatan') || undefined
 
-    const where: Record<string, unknown> = {}
-    if (type) where.type = type
-    if (kabupaten) where.kabupaten = kabupaten
-    if (kecamatan) where.kecamatan = kecamatan
+    let query = supabase.from('Property').select(`
+      *,
+      PropertyPromo(
+        promoId,
+        promo:Promo(*)
+      )
+    `).order('createdAt', { ascending: false })
 
-    const properties = await db.property.findMany({
-      where: Object.keys(where).length > 0 ? where : undefined,
-      include: { promos: { include: { promo: true } } },
-      orderBy: { createdAt: 'desc' },
-    })
+    if (type) query = query.eq('type', type)
+    if (kabupaten) query = query.eq('kabupaten', kabupaten)
+    if (kecamatan) query = query.eq('kecamatan', kecamatan)
 
-    const parsed = properties.map((p) => ({
+    const { data, error } = await query
+    if (error) throw error
+
+    const parsed = (data || []).map((p) => ({
       ...p,
-      images: JSON.parse(p.images),
-      promos: p.promos.map((pp) => pp.promo),
+      images: parseJsonField<string[]>(p.images),
+      promos: extractPromos(p.PropertyPromo),
     }))
 
     return Response.json(parsed)
@@ -94,37 +98,59 @@ export async function POST(req: NextRequest) {
     const finalSeoDesc = isAutoSeo ? autoSeoDesc(title, kabupaten, kecamatan || '', type, price, buildingType || '') : (seoDesc || '')
     const finalSeoKeywords = isAutoSeo ? autoSeoKeywords(title, kabupaten, kecamatan || '', type) : (seoKeywords || '')
 
-    const property = await db.property.create({
-      data: {
-        title,
-        price: Number(price),
-        dp: Number(dp || 0),
-        allInCost: Number(allInCost || 0),
-        kabupaten,
-        kecamatan: kecamatan || '',
-        type,
-        buildingType: buildingType || '',
-        description: description || '',
-        images: JSON.stringify(images || []),
-        brochure: brochure || '',
-        permalink: finalPermalink,
-        seoTitle: finalSeoTitle,
-        seoDesc: finalSeoDesc,
-        seoKeywords: finalSeoKeywords,
-        seoAuto: isAutoSeo,
-        promos: promoIds?.length
-          ? {
-              create: promoIds.map((promoId: string) => ({ promoId })),
-            }
-          : undefined,
-      },
-      include: { promos: { include: { promo: true } } },
-    })
+    const { data: property, error } = await supabase.from('Property').insert({
+      title,
+      price: Number(price),
+      dp: Number(dp || 0),
+      allInCost: Number(allInCost || 0),
+      kabupaten,
+      kecamatan: kecamatan || '',
+      type,
+      buildingType: buildingType || '',
+      description: description || '',
+      images: images || [],
+      brochure: brochure || '',
+      permalink: finalPermalink,
+      seoTitle: finalSeoTitle,
+      seoDesc: finalSeoDesc,
+      seoKeywords: finalSeoKeywords,
+      seoAuto: isAutoSeo,
+    }).select(`
+      *,
+      PropertyPromo(
+        promoId,
+        promo:Promo(*)
+      )
+    `).single()
+
+    if (error) throw error
+
+    // Insert PropertyPromo relations
+    if (promoIds && promoIds.length > 0) {
+      await supabase.from('PropertyPromo').insert(
+        promoIds.map((promoId: string) => ({ propertyId: property.id, promoId }))
+      )
+      // Re-fetch with promos
+      const { data: withPromos } = await supabase.from('Property').select(`
+        *,
+        PropertyPromo(
+          promoId,
+          promo:Promo(*)
+        )
+      `).eq('id', property.id).single()
+      if (withPromos) {
+        return Response.json({
+          ...withPromos,
+          images: parseJsonField<string[]>(withPromos.images),
+          promos: extractPromos(withPromos.PropertyPromo),
+        })
+      }
+    }
 
     return Response.json({
       ...property,
-      images: JSON.parse(property.images),
-      promos: property.promos.map((pp) => pp.promo),
+      images: parseJsonField<string[]>(property.images),
+      promos: extractPromos(property.PropertyPromo),
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Gagal membuat properti'

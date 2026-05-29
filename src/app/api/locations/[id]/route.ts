@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { supabase, parseJsonField } from '@/lib/supabase'
 import { NextRequest } from 'next/server'
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -7,17 +7,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const body = await req.json()
     const { kabupaten, kecamatan } = body
 
-    const location = await db.location.update({
-      where: { id },
-      data: {
-        ...(kabupaten !== undefined && { kabupaten }),
-        ...(kecamatan !== undefined && { kecamatan: JSON.stringify(kecamatan) }),
-      },
-    })
+    const updateFields: Record<string, unknown> = {}
+    if (kabupaten !== undefined) updateFields.kabupaten = kabupaten
+    if (kecamatan !== undefined) updateFields.kecamatan = kecamatan
+
+    const { data, error } = await supabase.from('Location').update(updateFields).eq('id', id).select().single()
+    if (error) throw error
 
     return Response.json({
-      ...location,
-      kecamatan: JSON.parse(location.kecamatan),
+      ...data,
+      kecamatan: parseJsonField<string[]>(data.kecamatan),
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Gagal mengupdate lokasi'
@@ -28,7 +27,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    await db.location.delete({ where: { id } })
+    const { error } = await supabase.from('Location').delete().eq('id', id)
+    if (error) throw error
     return Response.json({ success: true })
   } catch {
     return Response.json({ error: 'Gagal menghapus lokasi' }, { status: 400 })

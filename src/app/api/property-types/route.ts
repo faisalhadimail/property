@@ -1,12 +1,11 @@
-import { db } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { NextRequest } from 'next/server'
 
 export async function GET() {
   try {
-    const propertyTypes = await db.propertyType.findMany({
-      orderBy: { order: 'asc' },
-    })
-    return Response.json(propertyTypes)
+    const { data, error } = await supabase.from('PropertyType').select('*').order('order', { ascending: true })
+    if (error) throw error
+    return Response.json(data || [])
   } catch {
     return Response.json({ error: 'Gagal mengambil data tipe properti' }, { status: 500 })
   }
@@ -21,15 +20,14 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'Nama tipe wajib diisi' }, { status: 400 })
     }
 
-    const propertyType = await db.propertyType.create({
-      data: {
-        name,
-        icon: icon || 'home',
-        order: order ?? 0,
-      },
-    })
+    const { data, error } = await supabase.from('PropertyType').insert({
+      name,
+      icon: icon || 'home',
+      order: order ?? 0,
+    }).select().single()
 
-    return Response.json(propertyType)
+    if (error) throw error
+    return Response.json(data)
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Gagal membuat tipe properti'
     return Response.json({ error: message }, { status: 400 })

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { supabase, parseJsonField, extractPromos } from '@/lib/supabase'
 import ExcelJS from 'exceljs'
 
 const COLUMNS = [
@@ -28,16 +28,22 @@ export async function GET(req: NextRequest) {
     const kabupaten = searchParams.get('kabupaten') || undefined
     const kecamatan = searchParams.get('kecamatan') || undefined
 
-    const where: Record<string, unknown> = {}
-    if (type) where.type = type
-    if (kabupaten) where.kabupaten = kabupaten
-    if (kecamatan) where.kecamatan = kecamatan
+    let query = supabase.from('Property').select(`
+      *,
+      PropertyPromo(
+        promoId,
+        promo:Promo(*)
+      )
+    `).order('createdAt', { ascending: false })
 
-    const properties = await db.property.findMany({
-      where: Object.keys(where).length > 0 ? where : undefined,
-      include: { promos: { include: { promo: true } } },
-      orderBy: { createdAt: 'desc' },
-    })
+    if (type) query = query.eq('type', type)
+    if (kabupaten) query = query.eq('kabupaten', kabupaten)
+    if (kecamatan) query = query.eq('kecamatan', kecamatan)
+
+    const { data, error } = await query
+    if (error) throw error
+
+    const properties = data || []
 
     if (properties.length === 0) {
       return NextResponse.json({ error: 'Tidak ada listing untuk diunduh' }, { status: 404 })
@@ -80,10 +86,9 @@ export async function GET(req: NextRequest) {
 
     // Data rows
     properties.forEach((p, idx) => {
-      let images: string[] = []
-      try { images = JSON.parse(p.images) } catch { images = [] }
-
-      const promoNames = p.promos.map((pp) => pp.promo.badge).join(',')
+      const images: string[] = parseJsonField<string[]>(p.images)
+      const promos = extractPromos(p.PropertyPromo)
+      const promoNames = promos.map((pp) => pp.badge).join(',')
 
       const row = ws.addRow([
         p.title,

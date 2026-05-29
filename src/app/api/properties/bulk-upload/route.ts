@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import ExcelJS from 'exceljs'
 
 function generatePermalink(title: string): string {
@@ -125,9 +125,9 @@ export async function POST(req: NextRequest) {
     const colPromos = getCol(['Promo (pisah koma)', 'Promo(pisah koma)', 'Promo'])
 
     // Pre-fetch existing promos by badge
-    const allPromos = await db.promo.findMany()
+    const { data: allPromos } = await supabase.from('Promo').select('*')
     const promoMap = new Map<string, string>()
-    allPromos.forEach(p => promoMap.set(p.badge.toUpperCase(), p.id))
+    ;(allPromos || []).forEach((p) => promoMap.set(p.badge.toUpperCase(), p.id))
 
     const result: UploadResult = {
       success: 0,
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
         const val = cell.value
         if (val === null || val === undefined) return ''
         if (typeof val === 'object' && 'result' in val) return String(val.result || '')
-        if (typeof val === 'object' && 'formula' in val) return String((val as any).result || '')
+        if (typeof val === 'object' && 'formula' in val) return String((val as Record<string, unknown>).result || '')
         return String(val).trim()
       }
 
@@ -233,29 +233,33 @@ export async function POST(req: NextRequest) {
       const finalSeoKeywords = seoKeywords || autoSeoKeywords(title, kabupaten, kecamatan, type)
 
       try {
-        await db.property.create({
-          data: {
-            title,
-            price,
-            dp,
-            allInCost,
-            kabupaten,
-            kecamatan,
-            type,
-            buildingType,
-            description,
-            images: JSON.stringify(images),
-            brochure,
-            permalink: finalPermalink,
-            seoTitle: finalSeoTitle,
-            seoDesc: finalSeoDesc,
-            seoKeywords: finalSeoKeywords,
-            seoAuto: isAutoSeo,
-            promos: promoIds.length > 0
-              ? { create: promoIds.map((promoId) => ({ promoId })) }
-              : undefined,
-          },
-        })
+        const { data: newProperty, error } = await supabase.from('Property').insert({
+          title,
+          price,
+          dp,
+          allInCost,
+          kabupaten,
+          kecamatan,
+          type,
+          buildingType,
+          description,
+          images,
+          brochure,
+          permalink: finalPermalink,
+          seoTitle: finalSeoTitle,
+          seoDesc: finalSeoDesc,
+          seoKeywords: finalSeoKeywords,
+          seoAuto: isAutoSeo,
+        }).select().single()
+
+        if (error) throw error
+
+        // Insert PropertyPromo relations
+        if (promoIds.length > 0) {
+          await supabase.from('PropertyPromo').insert(
+            promoIds.map((promoId) => ({ propertyId: newProperty.id, promoId }))
+          )
+        }
 
         result.success++
         result.details.push({
@@ -266,7 +270,7 @@ export async function POST(req: NextRequest) {
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : 'Gagal membuat properti'
         // Check for unique constraint on permalink
-        if (message.includes('Unique')) {
+        if (message.includes('duplicate') || message.includes('unique')) {
           result.details.push({
             row: r,
             title,
