@@ -87,12 +87,44 @@ export interface AdminUser {
   role: string
 }
 
+export interface Article {
+  id: string
+  title: string
+  slug: string
+  image: string
+  author: string
+  category: string
+  excerpt: string
+  content: string
+  published: boolean
+  seoTitle: string
+  seoDesc: string
+  seoKeywords: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Review {
+  id: string
+  name: string
+  phone: string
+  rating: number
+  review: string
+  propertyId: string
+  image: string
+  featured: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export type Screen =
   | 'front-home'
   | 'front-search'
   | 'front-all-properties'
   | 'front-detail'
   | 'front-agents'
+  | 'front-articles'
+  | 'front-article-detail'
   | 'admin-login'
   | 'admin-dashboard'
   | 'admin-listing'
@@ -112,6 +144,12 @@ export type Screen =
   | 'admin-property-type-form'
   | 'admin-agency-form'
   | 'admin-seo-form'
+  | 'admin-backup-restore'
+  | 'admin-theme'
+  | 'admin-articles'
+  | 'admin-article-form'
+  | 'admin-reviews'
+  | 'admin-review-form'
 
 interface AppState {
   // Navigation
@@ -140,6 +178,8 @@ interface AppState {
   agency: Agency | null
   seo: SEO | null
   adminUsers: AdminUser[]
+  articles: Article[]
+  reviews: Review[]
 
   // Selected items
   selectedPropertyId: string | null
@@ -149,6 +189,9 @@ interface AppState {
   editingUserId: string | null
   editingLocationId: string | null
   editingPropertyTypeIndex: number | null
+  editingArticleId: string | null
+  editingReviewId: string | null
+  selectedArticleId: string | null
 
   // Filters
   frontFilters: { type: string; kabupaten: string; kecamatan: string }
@@ -168,7 +211,7 @@ interface AppState {
   // Modal
   modalMessage: string
   modalIsConfirm: boolean
-  modalOnConfirm: (() => void) | null
+  modalOnConfirm: (() => void) | undefined
   showModal: (message: string, isConfirm?: boolean, onConfirm?: () => void) => void
   closeModal: () => void
 
@@ -197,6 +240,10 @@ interface AppState {
   deleteUser: (id: string) => Promise<void>
   saveAgency: (data: any) => Promise<void>
   saveSEO: (data: any) => Promise<void>
+  saveArticle: (data: any) => Promise<void>
+  deleteArticle: (id: string) => Promise<void>
+  saveReview: (data: any) => Promise<void>
+  deleteReview: (id: string) => Promise<void>
   submitLead: (data: any) => Promise<void>
 }
 
@@ -270,6 +317,8 @@ export const useStore = create<AppState>((set, get) => ({
   agency: null,
   seo: null,
   adminUsers: [],
+  articles: [],
+  reviews: [],
 
   // Selected items
   selectedPropertyId: null,
@@ -279,6 +328,9 @@ export const useStore = create<AppState>((set, get) => ({
   editingUserId: null,
   editingLocationId: null,
   editingPropertyTypeIndex: null,
+  editingArticleId: null,
+  editingReviewId: null,
+  selectedArticleId: null,
 
   // Filters
   frontFilters: { type: '', kabupaten: '', kecamatan: '' },
@@ -298,9 +350,9 @@ export const useStore = create<AppState>((set, get) => ({
   // Modal
   modalMessage: '',
   modalIsConfirm: false,
-  modalOnConfirm: null,
-  showModal: (message, isConfirm = false, onConfirm = null) => set({ modalMessage: message, modalIsConfirm: isConfirm, modalOnConfirm: onConfirm }),
-  closeModal: () => set({ modalMessage: '', modalIsConfirm: false, modalOnConfirm: null }),
+  modalOnConfirm: undefined,
+  showModal: (message, isConfirm = false, onConfirm?: () => void) => set({ modalMessage: message, modalIsConfirm: isConfirm, modalOnConfirm: onConfirm }),
+  closeModal: () => set({ modalMessage: '', modalIsConfirm: false, modalOnConfirm: undefined }),
 
   // Bulk upload
   showBulkUpload: false,
@@ -340,6 +392,8 @@ export const useStore = create<AppState>((set, get) => ({
           username: u.username,
           role: u.role,
         })),
+        articles: data.articles || [],
+        reviews: data.reviews || [],
       })
     } catch (e) {
       console.error('Failed to fetch data:', e)
@@ -459,10 +513,10 @@ export const useStore = create<AppState>((set, get) => ({
     const { showLoading, hideLoading, fetchAllData } = get()
     showLoading('Mengupdate status...')
     try {
-      await fetch('/api/visitors', {
+      await fetch(`/api/visitors/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status }),
+        body: JSON.stringify({ status }),
       })
       await fetchAllData()
     } catch (e) {
@@ -475,7 +529,7 @@ export const useStore = create<AppState>((set, get) => ({
     const { showLoading, hideLoading, fetchAllData } = get()
     showLoading('Menghapus lead...')
     try {
-      await fetch(`/api/visitors?id=${id}`, { method: 'DELETE' })
+      await fetch(`/api/visitors/${id}`, { method: 'DELETE' })
       await fetchAllData()
     } catch (e) {
       console.error(e)
@@ -546,14 +600,22 @@ export const useStore = create<AppState>((set, get) => ({
 
   // Users
   saveUser: async (data) => {
-    const { showLoading, hideLoading, fetchAllData } = get()
+    const { showLoading, hideLoading, fetchAllData, editingUserId } = get()
     showLoading('Menyimpan user...')
     try {
-      await fetch('/api/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
+      if (editingUserId) {
+        await fetch(`/api/users/${editingUserId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        })
+      } else {
+        await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        })
+      }
       await fetchAllData()
     } catch (e) {
       console.error(e)
@@ -565,7 +627,7 @@ export const useStore = create<AppState>((set, get) => ({
     const { showLoading, hideLoading, fetchAllData } = get()
     showLoading('Menghapus user...')
     try {
-      await fetch(`/api/users?id=${id}`, { method: 'DELETE' })
+      await fetch(`/api/users/${id}`, { method: 'DELETE' })
       await fetchAllData()
     } catch (e) {
       console.error(e)
@@ -610,12 +672,88 @@ export const useStore = create<AppState>((set, get) => ({
     }
   },
 
+  // Articles
+  saveArticle: async (data) => {
+    const { showLoading, hideLoading, fetchAllData, editingArticleId } = get()
+    showLoading('Menyimpan artikel...')
+    try {
+      if (editingArticleId) {
+        await fetch(`/api/articles/${editingArticleId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        })
+      } else {
+        await fetch('/api/articles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        })
+      }
+      await fetchAllData()
+    } catch (e) {
+      console.error(e)
+    } finally {
+      hideLoading()
+    }
+  },
+  deleteArticle: async (id) => {
+    const { showLoading, hideLoading, fetchAllData } = get()
+    showLoading('Menghapus artikel...')
+    try {
+      await fetch(`/api/articles?id=${id}`, { method: 'DELETE' })
+      await fetchAllData()
+    } catch (e) {
+      console.error(e)
+    } finally {
+      hideLoading()
+    }
+  },
+
+  // Reviews
+  saveReview: async (data) => {
+    const { showLoading, hideLoading, fetchAllData, editingReviewId } = get()
+    showLoading('Menyimpan review...')
+    try {
+      if (editingReviewId) {
+        await fetch(`/api/reviews/${editingReviewId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        })
+      } else {
+        await fetch('/api/reviews', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        })
+      }
+      await fetchAllData()
+    } catch (e) {
+      console.error(e)
+    } finally {
+      hideLoading()
+    }
+  },
+  deleteReview: async (id) => {
+    const { showLoading, hideLoading, fetchAllData } = get()
+    showLoading('Menghapus review...')
+    try {
+      await fetch(`/api/reviews?id=${id}`, { method: 'DELETE' })
+      await fetchAllData()
+    } catch (e) {
+      console.error(e)
+    } finally {
+      hideLoading()
+    }
+  },
+
   // Submit lead from frontend
   submitLead: async (data) => {
     const { showLoading, hideLoading } = get()
     showLoading('Mengirim pencarian...')
     try {
-      await fetch('/api/leads/submit', {
+      await fetch('/api/visitors', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
